@@ -22,6 +22,8 @@ Submit a natural-language command (e.g., *"Organize a college hackathon for 200 
 6. The frontend auto-refreshes to show live task progress
 
 ---
+<img width="1114" height="679" alt="image" src="https://github.com/user-attachments/assets/20f4c286-ce36-4125-8336-5ffa950619e8" />
+
 
 ## Architecture
 
