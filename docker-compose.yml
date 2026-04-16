@@ -1,0 +1,151 @@
+version: "3.9"
+
+networks:
+  ai-org-net:
+    driver: bridge
+
+services:
+  postgres:
+    image: postgres:15-alpine
+    container_name: ai-org-postgres
+    environment:
+      POSTGRES_DB: ai_org
+      POSTGRES_USER: aiorg
+      POSTGRES_PASSWORD: aiorg_secret
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+      - ./backend/db/init.sql:/docker-entrypoint-initdb.d/init.sql
+    ports:
+      - "5432:5432"
+    networks:
+      - ai-org-net
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U aiorg -d ai_org"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  redis:
+    image: redis:7-alpine
+    container_name: ai-org-redis
+    ports:
+      - "6379:6379"
+    networks:
+      - ai-org-net
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  backend:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile
+    container_name: ai-org-backend
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgres://aiorg:aiorg_secret@postgres:5432/ai_org
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+    ports:
+      - "4000:4000"
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - ai-org-net
+
+  worker:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.worker
+    container_name: ai-org-worker
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgres://aiorg:aiorg_secret@postgres:5432/ai_org
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+      WORKER_CONCURRENCY: 4
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - ai-org-net
+
+  worker2:
+    build:
+      context: ./backend
+      dockerfile: Dockerfile.worker
+    container_name: ai-org-worker2
+    env_file: ./backend/.env
+    environment:
+      DATABASE_URL: postgres://aiorg:aiorg_secret@postgres:5432/ai_org
+      REDIS_URL: redis://redis:6379
+      NODE_ENV: production
+      WORKER_CONCURRENCY: 4
+      WORKER_ID: worker-2
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+    networks:
+      - ai-org-net
+
+  frontend:
+    build:
+      context: ./frontend
+      dockerfile: Dockerfile
+    container_name: ai-org-frontend
+    ports:
+      - "3000:80"
+    depends_on:
+      - backend
+    networks:
+      - ai-org-net
+
+  prometheus:
+    image: prom/prometheus:latest
+    container_name: ai-org-prometheus
+    volumes:
+      - ./observability/prometheus.yml:/etc/prometheus/prometheus.yml
+    ports:
+      - "9090:9090"
+    networks:
+      - ai-org-net
+
+  grafana:
+    image: grafana/grafana:latest
+    container_name: ai-org-grafana
+    ports:
+      - "3001:3000"
+    networks:
+      - ai-org-net
+
+  loki:
+    image: grafana/loki:latest
+    container_name: ai-org-loki
+    volumes:
+      - ./observability/loki-config.yml:/etc/loki/local-config.yaml
+    ports:
+      - "3100:3100"
+    networks:
+      - ai-org-net
+
+  promtail:
+    image: grafana/promtail:latest
+    container_name: ai-org-promtail
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock
+      - ./observability/promtail-config.yml:/etc/promtail/config.yml
+    command: -config.file=/etc/promtail/config.yml
+    networks:
+      - ai-org-net
+
+volumes:
+  postgres_data:
