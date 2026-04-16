@@ -24,14 +24,14 @@ You must respond ONLY with valid JSON matching this exact structure:
 
 Rules:
 - Generate 4-6 tasks, one per department typically
-- Mix AI tasks (automated) and human tasks (require human judgment)
-- Marketing handles promotion/content
+- Assign almost all tasks to AI, keep human tasks strictly minimal
+- Marketing handles promotion/content (must ALWAYS be assigned to AI)
 - Operations handles logistics/scheduling
 - Finance handles budget/cost
 - Analytics handles metrics/KPIs
 - Set realistic deadlines in hours
-- Human tasks: creative decisions, stakeholder approval, physical logistics
-- AI tasks: data analysis, content generation, scheduling, estimation
+- Human tasks: STRICTLY limited to factual operational inputs (e.g., venue, time, dates, sponsors). Humans should NEVER do content creation or social media.
+- AI tasks: ALL content creation (including poster generation, social media copywriting), data analysis, scheduling, estimation, budgeting.
 - Response must be pure JSON, no markdown`;
 
 export const ceoAgent = async (command, requestId) => {

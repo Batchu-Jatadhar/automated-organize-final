@@ -5,20 +5,33 @@ import { logger } from '../utils/logger.js';
 // For hackathon simplicity we'll store valid OTPs in a Map with an expiry.
 const otpStore = new Map();
 
-// Generate a dummy SMTP server using ethereal if explicit credentials omit
 let transporter;
-nodemailer.createTestAccount().then(account => {
+
+if (process.env.SMTP_EMAIL && process.env.SMTP_PASSWORD) {
+  // Use REAL email server (e.g. Gmail) if credentials are in .env
   transporter = nodemailer.createTransport({
-    host: account.smtp.host,
-    port: account.smtp.port,
-    secure: account.smtp.secure,
+    service: 'gmail', // Standard fallback, can be configured
     auth: {
-      user: account.user,
-      pass: account.pass
+      user: process.env.SMTP_EMAIL,
+      pass: process.env.SMTP_PASSWORD
     }
   });
-  logger.info('Nodemailer test transporter ready', { user: account.user });
-}).catch(console.error);
+  logger.info('Nodemailer using REAL SMTP transport', { user: process.env.SMTP_EMAIL });
+} else {
+  // Generate a dummy SMTP server using ethereal if explicit credentials omit
+  nodemailer.createTestAccount().then(account => {
+    transporter = nodemailer.createTransport({
+      host: account.smtp.host,
+      port: account.smtp.port,
+      secure: account.smtp.secure,
+      auth: {
+        user: account.user,
+        pass: account.pass
+      }
+    });
+    logger.info('Nodemailer test transporter ready (Check server logs for OTPs!!)', { user: account.user });
+  }).catch(console.error);
+}
 
 export const generateAndSendOTP = async (userId, email) => {
   const otp = Math.floor(100000 + Math.random() * 900000).toString();

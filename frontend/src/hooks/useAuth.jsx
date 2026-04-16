@@ -21,6 +21,20 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     const { data } = await api.post('/auth/login', { email, password });
+    
+    // If MFA is triggered, do NOT set tokens yet, return data for the next step UI
+    if (data.mfaRequired) {
+      return data;
+    }
+    
+    localStorage.setItem('accessToken', data.accessToken);
+    localStorage.setItem('refreshToken', data.refreshToken);
+    setUser(data.user);
+    return data;
+  };
+
+  const verifyMfa = async (userId, otp) => {
+    const { data } = await api.post('/auth/verify-mfa', { userId, otp });
     localStorage.setItem('accessToken', data.accessToken);
     localStorage.setItem('refreshToken', data.refreshToken);
     setUser(data.user);
@@ -41,7 +55,7 @@ export const AuthProvider = ({ children }) => {
   };
 
   return (
-    <AuthContext.Provider value={{ user, loading, login, register, logout }}>
+    <AuthContext.Provider value={{ user, loading, login, register, verifyMfa, logout }}>
       {children}
     </AuthContext.Provider>
   );
